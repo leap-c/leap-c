@@ -73,6 +73,15 @@ class AcadosParameterManager:
         ]
 
     @property
+    def differentiable_parameter_info(self) -> dict[str, int]:
+        """Return {name: size} for all differentiable parameters."""
+        return {
+            name: end - start
+            for name in self.differentiable_parameter_names
+            for start, end in [self._differentiable_parameter_store.indices[name]]
+        }
+
+    @property
     def differentiable_symbols(self) -> ca.SX | ca.MX:
         return self._differentiable_parameter_store.get_symbols()
 
