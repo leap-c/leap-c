@@ -190,10 +190,10 @@ class AcadosDiffMpcTorch(torch.nn.Module):
 
         ctx, u0, x, u, value = self.autograd_fun.apply(ctx, x0, u0, p_global, p_stagewise, None)
         if self.verbose:
-            # first_solver = self.diff_mpc_fun.forward_batch_solver.ocp_solvers[0]
-            # first_solver.print_statistics()
-            # print("QP DIAGNOSTICS:")
-            # print(first_solver.qp_diagnostics())
+            first_solver = self.diff_mpc_fun.forward_batch_solver.ocp_solvers[0]
+            first_solver.print_statistics()
+            print("QP DIAGNOSTICS:")
+            print(first_solver.qp_diagnostics())
             nlp_iters = np.array(
                 [
                     solver.get_stats("nlp_iter")
