@@ -171,10 +171,9 @@ def _(AcadosOcp, AcadosOcpSolver, ca, np, tempfile):
 
     # Keep the generated C code out of the notebook folder.
     _classic_dir = tempfile.mkdtemp(prefix="acados_heating_classic_")
-    ocp_classic.code_export_directory = f"{_classic_dir}/c_generated_code"
-    solver_classic = AcadosOcpSolver(
-        ocp_classic, json_file=f"{_classic_dir}/heating_classic.json", verbose=False
-    )
+    ocp_classic.code_gen_options.code_export_directory = f"{_classic_dir}/c_generated_code"
+    ocp_classic.code_gen_options.json_file = "heating_classic.json"
+    solver_classic = AcadosOcpSolver(ocp_classic, verbose=False)
     return DT, N, Q_MAX, solver_classic
 
 

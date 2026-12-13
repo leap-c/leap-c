@@ -40,13 +40,12 @@ def create_batch_solver(
         add_delete_hook = False
         try_code_reuse = True
 
-    ocp.code_gen_opts.code_export_directory = str(export_directory / "c_generated_code")
-    json_file = str(export_directory / "acados_ocp.json")
+    ocp.code_gen_options.code_export_directory = str(export_directory / "c_generated_code")
+    ocp.code_gen_options.json_file = "acados_ocp.json"  # written to code_export_directory
 
     if try_code_reuse:
         batch_solver = AcadosOcpBatchSolver(
             ocp,
-            json_file=json_file,
             N_batch_init=n_batch_init,
             num_threads_in_batch_solve=num_threads,
             build=False,
@@ -57,7 +56,6 @@ def create_batch_solver(
     else:
         batch_solver = AcadosOcpBatchSolver(
             ocp,
-            json_file=json_file,
             N_batch_init=n_batch_init,
             num_threads_in_batch_solve=num_threads,
             build=True,
@@ -113,8 +111,8 @@ def create_forward_backward_batch_solvers(
     need_backward_solver = _check_need_sensitivity_solver(ocp)
 
     if need_backward_solver:
-        ocp.solver_options.with_solution_sens_wrt_params = True
-        ocp.solver_options.with_value_sens_wrt_params = True
+        ocp.code_gen_options.with_solution_sens_wrt_params_adj = True
+        ocp.code_gen_options.with_value_sens_wrt_params = True
 
     if export_directory is not None:
         export_directory = Path(export_directory)
@@ -139,7 +137,7 @@ def create_forward_backward_batch_solvers(
     if sensitivity_ocp is None:
         # NOTE: Use the ocp from an already compiled solver
         # to hopefully avoid problems with deepcopy
-        sensitivity_ocp = deepcopy(forward_batch_solver.ocp_solvers[0].acados_ocp)  # type:ignore
+        sensitivity_ocp = deepcopy(forward_batch_solver.ocp_solvers[0].ocp)  # type:ignore
         make_ocp_sensitivity_compatible(sensitivity_ocp)  # type:ignore
 
     sensitivity_ocp.model.name += "_sensitivity"  # type:ignore
@@ -195,7 +193,7 @@ def _set_discount_factor(
     ocp_solver: AcadosOcpSolver | AcadosOcpBatchSolver, discount_factor: float
 ) -> None:
     if isinstance(ocp_solver, AcadosOcpSolver):
-        for stage in range(ocp_solver.acados_ocp.solver_options.N_horizon + 1):  # type: ignore
+        for stage in range(ocp_solver.ocp.solver_options.N_horizon + 1):  # type: ignore
             ocp_solver.cost_set(stage, "scaling", discount_factor**stage)
     elif isinstance(ocp_solver, AcadosOcpBatchSolver):
         for solver in ocp_solver.ocp_solvers:
@@ -219,10 +217,12 @@ def make_ocp_sensitivity_compatible(sensitivity_ocp: AcadosOcp):
     opts.exact_hess_dyn = True
     opts.fixed_hess = 0
     opts.levenberg_marquardt = 0.0
-    opts.with_solution_sens_wrt_params = True
-    opts.with_value_sens_wrt_params = True
     opts.qpscaling_scale_constraints = "NO_CONSTRAINT_SCALING"
     opts.qpscaling_scale_objective = "NO_OBJECTIVE_SCALING"
+
+    cg = sensitivity_ocp.code_gen_options
+    cg.with_solution_sens_wrt_params_adj = True
+    cg.with_value_sens_wrt_params = True
 
     mdl = sensitivity_ocp.model
     mdl.cost_expr_ext_cost_custom_hess_0 = None

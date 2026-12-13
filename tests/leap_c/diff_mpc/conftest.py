@@ -119,8 +119,6 @@ def ocp_options(request: pytest.FixtureRequest) -> AcadosOcpOptions:
     ocp_options.hessian_approx = "EXACT" if request.param == "exact" else "GAUSS_NEWTON"
     ocp_options.qp_solver = "PARTIAL_CONDENSING_HPIPM"
     ocp_options.qp_solver_ric_alg = 1
-    ocp_options.with_value_sens_wrt_params = True
-    ocp_options.with_solution_sens_wrt_params = True
     ocp_options.with_batch_functionality = True
 
     ocp_options.tf = 2.0
