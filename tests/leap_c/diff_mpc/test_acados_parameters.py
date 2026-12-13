@@ -1,4 +1,6 @@
 import re
+from copy import deepcopy
+from pathlib import Path
 
 import casadi as ca
 import numpy as np
@@ -1205,13 +1207,16 @@ def test_stagewise_solution_matches_global_solver_for_initial_reference_change(
     diff_mpc_with_stagewise_varying_params: AcadosDiffMpcTorch,
     diff_mpc: AcadosDiffMpcTorch,
     rng: np.random.Generator,
+    tmp_path: Path,
 ) -> None:
     """Test stagewise solution matches global solver for initial reference change.
 
     Test that setting parameters stagewise has the expected effect by comparing it to
     an ocp_solver with global parameters and nonlinear_ls cost.
     """
-    global_solver = AcadosOcpSolver(acados_test_ocp_no_p_global)
+    global_ocp = deepcopy(acados_test_ocp_no_p_global)
+    global_ocp.code_gen_options.code_export_directory = str(tmp_path / "c_generated_code")
+    global_solver = AcadosOcpSolver(global_ocp)
 
     ocp = diff_mpc_with_stagewise_varying_params.diff_mpc_fun.ocp
     pm = diff_mpc_with_stagewise_varying_params.parameter_manager
