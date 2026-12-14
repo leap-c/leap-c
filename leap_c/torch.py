@@ -88,8 +88,9 @@ class AcadosDiffMpcTorch(torch.nn.Module):
             num_threads_batch_solver: Number of parallel threads for the batch solver.
             dtype: Output dtype.  Defaults to ``torch.get_default_dtype()``.
             verbose: Whether to print solver generation output
-                and diagnostics of the first solver in the batch. Note that the diagnostics can
-                come from a retry solve with different initialization!
+                and output some solver diagnostics in the forward pass.
+                Note that the diagnostics can come from a retry solve with different initialization,
+                and only the diagnostics of the first solver in the batch are output!
 
         """
         super().__init__()
@@ -190,11 +191,14 @@ class AcadosDiffMpcTorch(torch.nn.Module):
 
         ctx, u0, x, u, value = self.autograd_fun.apply(ctx, x0, u0, p_global, p_stagewise, None)
         if self.verbose:
+            if ctx.log["retry_rate"] > 0:
+                print(
+                    "Warning: The verbose diagnostics could come from a retry solve"
+                    " which might use a different initial guess than the input iterate."
+                )
             if batch_size > 1:
                 print(
-                    "Warning: The verbose diagnostics are only from the first solver in the batch.",
-                    "The other solvers have to be inspected manually, e.g.,",
-                    "by changing this code in leap_c/torch.py .",
+                    "Warning: The verbose diagnostics are only from the first solver in the batch."
                 )
             first_solver = self.diff_mpc_fun.forward_batch_solver.ocp_solvers[0]
             first_solver.print_statistics()
