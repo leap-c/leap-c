@@ -110,8 +110,8 @@ def create_forward_backward_batch_solvers(
     # check if we can use the forward solver for the backward pass.
     need_backward_solver = _check_need_sensitivity_solver(ocp)
 
-    if need_backward_solver:
-        ocp.code_gen_options.with_solution_sens_wrt_params_adj = True
+    if not need_backward_solver:
+        ocp.code_gen_options.with_solution_sens_wrt_params = True
         ocp.code_gen_options.with_value_sens_wrt_params = True
 
     if export_directory is not None:

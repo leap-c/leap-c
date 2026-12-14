@@ -87,7 +87,10 @@ class AcadosDiffMpcTorch(torch.nn.Module):
             n_batch_init: Initially supported batch size.  If ``None``, a default is used.
             num_threads_batch_solver: Number of parallel threads for the batch solver.
             dtype: Output dtype.  Defaults to ``torch.get_default_dtype()``.
-            verbose: Whether to print solver generation output.
+            verbose: Whether to print solver generation output
+                and output some solver diagnostics in the forward pass.
+                Note that the diagnostics can come from a retry solve with different initialization,
+                and only the diagnostics of the first solver in the batch are output!
 
         """
         super().__init__()
@@ -101,6 +104,7 @@ class AcadosDiffMpcTorch(torch.nn.Module):
             num_threads_batch_solver=num_threads_batch_solver,
             verbose=verbose,
         )
+        self.verbose = verbose
         self.parameter_manager = parameter_manager
         self.autograd_fun = create_autograd_function(self.diff_mpc_fun)
         self.dtype = torch.get_default_dtype() if dtype is None else dtype
@@ -186,6 +190,33 @@ class AcadosDiffMpcTorch(torch.nn.Module):
         p_stagewise = torch.from_numpy(p_stagewise_np).to(device=device, dtype=x0.dtype)
 
         ctx, u0, x, u, value = self.autograd_fun.apply(ctx, x0, u0, p_global, p_stagewise, None)
+        if self.verbose:
+            if ctx.log["retry_rate"] > 0:
+                print(
+                    "Warning: The verbose diagnostics could come from a retry solve"
+                    " which might use a different initial guess than the input iterate."
+                )
+            if batch_size > 1:
+                print(
+                    "Warning: The verbose diagnostics are only from the first solver in the batch."
+                )
+            first_solver = self.diff_mpc_fun.forward_batch_solver.ocp_solvers[0]
+            first_solver.print_statistics()
+            print("QP DIAGNOSTICS:")
+            print(first_solver.qp_diagnostics())
+            nlp_iters = np.array(
+                [
+                    solver.get_stats("nlp_iter")
+                    for solver in self.diff_mpc_fun.forward_batch_solver.ocp_solvers[:batch_size]
+                ]
+            )
+            nlp_iters_avg = np.mean(nlp_iters)
+            nlp_iters_std = np.std(nlp_iters)
+            ctx.log["nlp_iters_avg"] = nlp_iters_avg
+            ctx.log["nlp_iters_std"] = nlp_iters_std
+            print("NLP Iters avg:", nlp_iters_avg)
+            print("NLP Iters std:", nlp_iters_std)
+
         u0 = u0.to(dtype=self.dtype)
         x = x.to(dtype=self.dtype)
         u = u.to(dtype=self.dtype)
