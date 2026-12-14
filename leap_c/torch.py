@@ -190,6 +190,12 @@ class AcadosDiffMpcTorch(torch.nn.Module):
 
         ctx, u0, x, u, value = self.autograd_fun.apply(ctx, x0, u0, p_global, p_stagewise, None)
         if self.verbose:
+            if batch_size > 1:
+                print(
+                    "Warning: The verbose diagnostics are only from the first solver in the batch.",
+                    "The other solvers have to be inspected manually, e.g.,",
+                    "by changing this code in leap_c/torch.py .",
+                )
             first_solver = self.diff_mpc_fun.forward_batch_solver.ocp_solvers[0]
             first_solver.print_statistics()
             print("QP DIAGNOSTICS:")
